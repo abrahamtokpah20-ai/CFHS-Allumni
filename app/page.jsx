@@ -26,6 +26,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [noticeType, setNoticeType] = useState('info');
+  const [installPrompt, setInstallPrompt] = useState(null);
   const [authMode, setAuthMode] = useState('register');
   const [registration, setRegistration] = useState({full_name:'',phone:'',current_address:'',graduation_year:'',classmate_reference:'',pin:'',pin_confirmation:''});
   const [loginForm, setLoginForm] = useState({phone:'',pin:''});
@@ -48,6 +49,16 @@ export default function Home() {
       else { setProfile(null); loadPublic(); }
     });
     return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    function captureInstallPrompt(event) {
+      event.preventDefault();
+      setInstallPrompt(event);
+    }
+
+    window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
   }, []);
 
   async function loadPublic() {
@@ -91,6 +102,15 @@ export default function Home() {
   }
 
   function tell(message, type='info') { setNotice(message); setNoticeType(type); }
+
+  async function saveToPhone() {
+    if (!installPrompt) {
+      tell('To add this portal to your phone, open your browser menu and choose “Add to Home Screen” or “Install app.” On iPhone, use Share → Add to Home Screen.');
+      return;
+    }
+    await installPrompt.prompt();
+    setInstallPrompt(null);
+  }
 
   function normalizePhone(value) { return value.replace(/[\s().-]/g, ''); }
 
@@ -196,7 +216,7 @@ export default function Home() {
   if (!supabase) return <main className="page"><div className="config-card"><span className="eyebrow">CFHS ALUMNI ASSOCIATION</span><h1>Election Portal</h1><p>Connect the Supabase project by setting the two public environment variables in the setup guide.</p></div></main>;
 
   return <main className="page">
-    <header className="topbar"><div className="brand"><div className="crest">CFHS</div><div><span className="eyebrow">CHRISTIAN FOUNDATION HIGH SCHOOL</span><strong>Alumni Election Portal</strong></div></div><div className="top-actions">{session ? <><span className="signed-in">{profile?.full_name || session.user.phone || session.user.email}</span><button className="btn ghost small" onClick={logout}>Sign out</button></> : <span className="secure-label">Secure alumni access</span>}</div></header>
+    <header className="topbar"><div className="brand"><a className="brand-logo" href="/cfhs-alumni-logo.jpg" download="CFHS-Alumni-Logo.jpg" aria-label="Download the CFHS Alumni Association logo"><img src="/cfhs-alumni-logo.jpg" alt="CFHS Alumni Association logo"/></a><div><span className="eyebrow">CHRISTIAN FOUNDATION HIGH SCHOOL</span><strong>Alumni Election Portal</strong></div></div><div className="top-actions"><button className="btn ghost small install-button" onClick={saveToPhone}>Save to phone</button>{session ? <><span className="signed-in">{profile?.full_name || session.user.phone || session.user.email}</span><button className="btn ghost small" onClick={logout}>Sign out</button></> : <span className="secure-label">Secure alumni access</span>}</div></header>
     <section className="hero"><div><span className="eyebrow light">OFFICIAL ELECTION PLATFORM</span><h1>One alumni community.<br/><em>One trusted voice.</em></h1><p>Register as an alumnus, submit your candidacy, and participate in the leadership election from wherever you are.</p><div className="hero-meta"><span>Hybrid election</span><span>All Commissioner-approved alumni</span><span>2-year leadership term</span></div></div><div className="hero-mark"><div className="orbit">CFHS</div><span>UNITY · SERVICE · LEADERSHIP</span></div></section>
     <nav className="tabs" aria-label="Portal sections">{[['home','Overview'],['register','Alumni registration'],['candidate','Candidate registration'],['vote','Voting'],['commissioner','Commissioner']].map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
     <div className="content"><Notice type={noticeType}>{notice}</Notice>
